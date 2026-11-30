@@ -9,6 +9,8 @@ import (
 	"github.com/spf13/viper"
 )
 
+const restrictedWorkflowRoleID = "1129382155370369064"
+
 func AddRoleInteractionCreate(s *discordgo.Session, i *discordgo.InteractionCreate) {
 	if i.Type == discordgo.InteractionApplicationCommand {
 		switch i.ApplicationCommandData().Name {
@@ -39,6 +41,18 @@ func AddRoleInteractionCreate(s *discordgo.Session, i *discordgo.InteractionCrea
 					log.Println("Error sending follow-up message:", err)
 				}
 				break
+			}
+
+			// Role must go through its dedicated workflow unless invoked by an approver
+			if role.ID == restrictedWorkflowRoleID && !contains(i.Member.Roles, viper.GetString("roleApproverId")) {
+				_, err = s.FollowupMessageCreate(i.Interaction, true, &discordgo.WebhookParams{
+					Content: "⚠️ <@&" + role.ID + "> needs to be added via a Senior Lead. The member should create a Discord Access Ticket.",
+					Flags:   discordgo.MessageFlagsEphemeral,
+				})
+				if err != nil {
+					log.Println("Error sending follow-up message:", err)
+				}
+				return
 			}
 
 			// Fetch the complete user object
